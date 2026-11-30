@@ -202,6 +202,9 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
       cMapUrl: new URL('pdfjs/cmaps/', document.baseURI).href,
       cMapPacked: true,
       standardFontDataUrl: new URL('pdfjs/standard_fonts/', document.baseURI).href,
+      // JPEG 2000 / JBIG2 decoders and colour management, also bundled for offline use.
+      wasmUrl: new URL('pdfjs/wasm/', document.baseURI).href,
+      iccUrl: new URL('pdfjs/iccs/', document.baseURI).href,
     });
 
     task.promise
@@ -245,7 +248,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
             })
             .catch(() => {});
         }
-        if (prev && prev !== doc) prev.destroy();
+        if (prev && prev !== doc) prev.loadingTask.destroy();
       })
       .catch((err) => {
         if (cancelled) return;
@@ -258,7 +261,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
       // Only destroy the task if it never became the active document
       task.promise.then(
         (doc) => {
-          if (docRef.current !== doc) doc.destroy();
+          if (docRef.current !== doc) doc.loadingTask.destroy();
         },
         () => {}
       );
@@ -269,7 +272,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
   useEffect(() => {
     return () => {
       renderTasks.current.forEach((t) => t.cancel());
-      docRef.current?.destroy();
+      docRef.current?.loadingTask.destroy();
       docRef.current = null;
     };
   }, []);
@@ -303,9 +306,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
           const canvas = document.createElement('canvas');
           canvas.width = Math.ceil(vp.width);
           canvas.height = Math.ceil(vp.height);
-          const ctx = canvas.getContext('2d');
-          if (!ctx) continue;
-          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          await page.render({ canvas, viewport: vp }).promise;
           if (!cancelled) propsRef.current.onThumbnailGenerated(i, canvas.toDataURL('image/jpeg', 0.8));
         } catch (err) {
           if (!cancelled && !isCancelled(err)) console.warn(`Thumbnail ${i} failed`, err);
@@ -360,9 +361,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
       const off = document.createElement('canvas');
       off.width = Math.max(1, Math.round(viewport.width));
       off.height = Math.max(1, Math.round(viewport.height));
-      const offCtx = off.getContext('2d');
-      if (!offCtx) return;
-      const task = page.render({ canvasContext: offCtx, viewport });
+      const task = page.render({ canvas: off, viewport });
       renderTasks.current.set(pageNum, task);
       await task.promise;
       if (renderTokens.current.get(pageNum) !== token) return;
