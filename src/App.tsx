@@ -8,7 +8,13 @@ import { PDFViewer, ViewerApi } from './components/PDFViewer';
 import { CitationPanel } from './components/CitationPanel';
 import { TextEditor } from './components/TextEditor';
 import { FileEntry, Annotation, ToolType, PenType, MeasureUnit, DocumentSource } from './types';
-import { defaultToolWidths, widthKey } from './utils/tools';
+import {
+  colorKey,
+  defaultToolColors,
+  defaultToolWidths,
+  widthKey,
+  withAnnotationStyle,
+} from './utils/tools';
 import { citationNumbers, sortedCitations } from './utils/citations';
 import {
   bakeAnnotationsToPdf,
@@ -17,7 +23,7 @@ import {
   triggerBlobDownload,
 } from './utils/pdfExport';
 import { loadAnnotationsFromPdf, saveAnnotationsToPdf } from './utils/pdfAnnotations';
-import { FileUp, FolderOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileUp, FolderOpen } from 'lucide-react';
 import './App.css';
 
 const ZOOM_MIN = 0.25;
@@ -77,8 +83,10 @@ export function App() {
 
   // Annotation & Tool State
   const [activeTool, setActiveTool] = useState<ToolType>('select');
-  const [activeColor, setActiveColor] = useState<string>('#e9b949');
-  // Each tool remembers its own thickness (font size for text)
+  // Each tool remembers its own color and thickness (font size for text)
+  const [toolColors, setToolColors] = useState(defaultToolColors);
+  const activeColor = toolColors[colorKey(activeTool)] ?? '#1f1e1c';
+  const setActiveColor = (c: string) => setToolColors((prev) => ({ ...prev, [colorKey(activeTool)]: c }));
   const [toolWidths, setToolWidths] = useState(defaultToolWidths);
   const strokeWidth = toolWidths[widthKey(activeTool)] ?? 2;
   const setStrokeWidth = (w: number) => setToolWidths((prev) => ({ ...prev, [widthKey(activeTool)]: w }));
@@ -86,6 +94,18 @@ export function App() {
   const [measureUnit, setMeasureUnit] = useState<MeasureUnit>('cm');
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
+  const selectedAnnotation = selectedAnnotationId
+    ? annotations.find((a) => a.id === selectedAnnotationId) ?? null
+    : null;
+
+  // Quiet status toast
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 1600);
+  }, []);
 
   // Bibliographic info for the open document (citations)
   const emptySource: DocumentSource = { author: '', title: '', year: '', publisher: '', url: '' };
@@ -298,6 +318,7 @@ export function App() {
       setFilePath(savePath);
       setFileName(newName);
       setIsDirty(false);
+      showToast('Saved');
       if (folderPath) refreshFolder(folderPath);
     } else {
       const blob = new Blob([textContent ?? ''], { type: 'text/plain;charset=utf-8' });
@@ -307,6 +328,7 @@ export function App() {
       a.click();
       URL.revokeObjectURL(a.href);
       setIsDirty(false);
+      showToast('Saved');
     }
   };
 
@@ -327,10 +349,12 @@ export function App() {
         setFilePath(savePath);
         setFileName(savePath.split(/[/\\]/).pop() || savePath);
         setIsDirty(false);
+        showToast('Saved');
         if (folderPath) refreshFolder(folderPath);
       } else {
         triggerBlobDownload(out, fileName || 'annotated.pdf');
         setIsDirty(false);
+        showToast('Saved');
       }
     } catch (err) {
       console.error('Error in Save As:', err);
@@ -355,6 +379,7 @@ export function App() {
         await invoke('write_pdf_file', { path: filePath, base64Data: uint8ArrayToBase64(out) });
       }
       setIsDirty(false);
+      showToast('Saved');
     } catch (err) {
       console.error('Error saving file:', err);
       alert(`Save failed: ${err}`);
@@ -378,6 +403,7 @@ export function App() {
       } else {
         triggerBlobDownload(out, `${base}_flattened.pdf`);
       }
+      showToast('Exported flattened PDF');
     } catch (err) {
       console.error('Error exporting flattened PDF:', err);
       alert(`Export failed: ${err}`);
@@ -398,6 +424,7 @@ export function App() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    showToast(`Exported page ${currentPage} PNG`);
   };
 
   // ------------------------------------------------------------- zoom
@@ -625,12 +652,19 @@ export function App() {
                 onSelectTool={setActiveTool}
                 activeColor={activeColor}
                 onSelectColor={setActiveColor}
+                penColor={toolColors.pen ?? '#1f1e1c'}
+                highlighterColor={toolColors.highlighter ?? '#e9b949'}
                 strokeWidth={strokeWidth}
                 onSelectStrokeWidth={setStrokeWidth}
                 penType={penType}
                 onSelectPenType={setPenType}
                 measureUnit={measureUnit}
                 onSelectMeasureUnit={setMeasureUnit}
+                selectedAnnotation={selectedAnnotation}
+                onUpdateSelectedStyle={(patch) => {
+                  if (!selectedAnnotation) return;
+                  handleUpdateAnnotation(withAnnotationStyle(selectedAnnotation, patch));
+                }}
                 isCitationPanelOpen={isCitationPanelOpen}
                 canUndo={undoStack.length > 0}
                 canRedo={redoStack.length > 0}
@@ -638,30 +672,53 @@ export function App() {
                 onRedo={handleRedo}
               />
             </div>
-          <PDFViewer
-            pdfData={pdfBytes}
-            docId={docId}
-            zoom={zoom}
-            onZoomChange={updateZoom}
-            activeTool={activeTool}
-            activeColor={activeColor}
-            strokeWidth={strokeWidth}
-            penType={penType}
-            measureUnit={measureUnit}
-            annotations={annotations}
-            selectedId={selectedAnnotationId}
-            onSelect={setSelectedAnnotationId}
-            onAddAnnotation={handleAddAnnotation}
-            onUpdateAnnotation={handleUpdateAnnotation}
-            onDeleteAnnotations={handleDeleteAnnotations}
-            onDocumentLoaded={setNumPages}
-            onMetadata={handleMetadata}
-            onThumbnailGenerated={handleThumbnail}
-            onCurrentPageChange={setCurrentPage}
-            targetJumpPage={targetJumpPage}
-            onJumpComplete={() => setTargetJumpPage(null)}
-            apiRef={viewerApiRef}
-          />
+            <PDFViewer
+              pdfData={pdfBytes}
+              docId={docId}
+              zoom={zoom}
+              onZoomChange={updateZoom}
+              activeTool={activeTool}
+              activeColor={activeColor}
+              strokeWidth={strokeWidth}
+              penType={penType}
+              measureUnit={measureUnit}
+              annotations={annotations}
+              selectedId={selectedAnnotationId}
+              onSelect={setSelectedAnnotationId}
+              onAddAnnotation={handleAddAnnotation}
+              onUpdateAnnotation={handleUpdateAnnotation}
+              onDeleteAnnotations={handleDeleteAnnotations}
+              onDocumentLoaded={setNumPages}
+              onMetadata={handleMetadata}
+              onThumbnailGenerated={handleThumbnail}
+              onCurrentPageChange={setCurrentPage}
+              targetJumpPage={targetJumpPage}
+              onJumpComplete={() => setTargetJumpPage(null)}
+              apiRef={viewerApiRef}
+            />
+            {numPages > 0 && (
+              <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-1 bg-surface/90 backdrop-blur-xl border border-line rounded-full shadow-[0_6px_20px_-10px_rgba(0,0,0,0.3)] select-none">
+                <button
+                  onClick={() => setTargetJumpPage(Math.max(1, currentPage - 1))}
+                  disabled={currentPage <= 1}
+                  className="w-6 h-6 inline-flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-raised disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                  title="Previous page"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-2 text-[11px] font-medium tabular-nums text-ink-2">
+                  {currentPage} <span className="text-ink-3">/ {numPages}</span>
+                </span>
+                <button
+                  onClick={() => setTargetJumpPage(Math.min(numPages, currentPage + 1))}
+                  disabled={currentPage >= numPages}
+                  className="w-6 h-6 inline-flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-raised disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                  title="Next page"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         ) : isTextDoc ? (
           <TextEditor
@@ -684,14 +741,14 @@ export function App() {
             <div className="flex items-center gap-2">
               <button
                 onClick={handleOpenFile}
-                className="h-9 px-4 inline-flex items-center gap-2 rounded-md bg-ink text-on-ink text-[13px] hover:opacity-85 transition-opacity"
+                className="h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-ink text-on-ink text-[13px] font-medium hover:opacity-88 active:scale-[0.98] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
               >
                 <FileUp className="w-4 h-4" />
                 Open file
               </button>
               <button
                 onClick={handleOpenFolder}
-                className="h-9 px-4 inline-flex items-center gap-2 rounded-md text-ink-2 text-[13px] hover:bg-raised hover:text-ink transition-colors"
+                className="h-9 px-4 inline-flex items-center gap-2 rounded-lg text-ink-2 text-[13px] hover:bg-raised hover:text-ink transition-colors"
               >
                 <FolderOpen className="w-4 h-4" />
                 Open folder
@@ -719,6 +776,12 @@ export function App() {
             onSourceChange={setDocSource}
             onClose={() => setActiveTool('select')}
           />
+        )}
+
+        {toast && (
+          <div className="pointer-events-none fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-ink text-on-ink text-[12px] font-medium shadow-[0_8px_24px_-8px_rgba(0,0,0,0.35)]">
+            {toast}
+          </div>
         )}
       </div>
     </div>

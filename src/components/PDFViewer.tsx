@@ -140,7 +140,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
   const annCanvasRefs = useRef(new Map<number, HTMLCanvasElement>());
   const renderTasks = useRef(new Map<number, pdfjsLib.RenderTask>());
   const renderTokens = useRef(new Map<number, number>());
-  const renderedScale = useRef(new Map<number, number>());
+  const renderedScale = useRef(new Map<number, string>());
   const visibleRef = useRef(new Set<number>());
   const docRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const loadedDocIdRef = useRef<number | null>(null);
@@ -149,6 +149,10 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
   const prevZoomRef = useRef(zoom);
   const zoomAnchorRef = useRef<{ x: number; y: number } | null>(null);
   const reportedPageRef = useRef(1);
+  const [spacePressed, setSpacePressed] = useState(false);
+  const spacePressedRef = useRef(false);
+  const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
 
   // Interaction state (refs: updated at pointer rate without re-rendering)
   const gestureRef = useRef<Gesture | null>(null);
@@ -372,7 +376,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
       canvas.width = off.width;
       canvas.height = off.height;
       canvas.getContext('2d')?.drawImage(off, 0, 0);
-      renderedScale.current.set(pageNum, scale);
+      renderedScale.current.set(pageNum, `${scale}@${dpr}`);
     } catch (err) {
       if (!isCancelled(err)) console.error(`Error rendering page ${pageNum}:`, err);
     }
@@ -380,14 +384,24 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
 
   useEffect(() => {
     if (!pdfDoc) return;
+    const renderNeeded = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const targetKey = `${zoom}@${dpr}`;
+      for (const p of visiblePages) {
+        if (renderedScale.current.get(p) !== targetKey) renderPage(pdfDoc, p, zoom);
+      }
+    };
     // Short debounce so rapid zooming (Ctrl+wheel) doesn't thrash the renderer;
     // the old bitmap is CSS-stretched in the meantime.
-    const handle = window.setTimeout(() => {
-      for (const p of visiblePages) {
-        if (renderedScale.current.get(p) !== zoom) renderPage(pdfDoc, p, zoom);
-      }
-    }, 60);
-    return () => window.clearTimeout(handle);
+    const handle = window.setTimeout(renderNeeded, 60);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') renderNeeded();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearTimeout(handle);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [pdfDoc, zoom, visiblePages, renderPage]);
 
   // --------------------------------------------------------- overlay drawing
@@ -486,13 +500,40 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
     const offsetInPage = (y - pageTop(page, prev)) / prev;
     const newTop = pageTop(page, zoom) + offsetInPage * zoom - anchor.y;
 
-    const x = left + anchor.x - PAD_X;
-    const newLeft = x * (zoom / prev) + PAD_X - anchor.x;
+    const prevContentW = Math.max(container.clientWidth, maxPageWidth * prev + PAD_X * 2);
+    const nextContentW = Math.max(container.clientWidth, maxPageWidth * zoom + PAD_X * 2);
+    const dxFromCenter = left + anchor.x - prevContentW / 2;
+    const newLeft = nextContentW / 2 + dxFromCenter * (zoom / prev) - anchor.x;
 
     container.scrollTop = Math.max(0, newTop);
-    container.scrollLeft = Math.max(0, newLeft);
+    container.scrollLeft = Math.max(0, Math.min(Math.max(0, nextContentW - container.clientWidth), newLeft));
     lastScrollRef.current = { top: container.scrollTop, left: container.scrollLeft };
-  }, [zoom, pageSizes, pageAtY, pageTop]);
+  }, [zoom, pageSizes, maxPageWidth, pageAtY, pageTop]);
+
+  // Keep horizontal scroll centered on viewport resize / sidebar toggle / idle restore
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let prevClientW = container.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const contentW = Math.max(w, maxPageWidth * propsRef.current.zoom + PAD_X * 2);
+      if (contentW <= w + 1) {
+        if (container.scrollLeft !== 0) container.scrollLeft = 0;
+      } else if (prevClientW > 0 && prevClientW !== w) {
+        const prevContentW = Math.max(prevClientW, maxPageWidth * propsRef.current.zoom + PAD_X * 2);
+        const centerRatio = (lastScrollRef.current.left + prevClientW / 2) / prevContentW;
+        const maxLeft = Math.max(0, contentW - w);
+        container.scrollLeft = Math.max(0, Math.min(maxLeft, centerRatio * contentW - w / 2));
+      }
+      prevClientW = w;
+      lastScrollRef.current = { top: container.scrollTop, left: container.scrollLeft };
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [maxPageWidth]);
 
   // Ctrl + wheel zoom (needs a non-passive listener)
   useEffect(() => {
@@ -533,7 +574,8 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
     if (!targetJumpPage || pageSizes.length === 0) return;
     const container = containerRef.current;
     if (container && targetJumpPage >= 1 && targetJumpPage <= pageSizes.length) {
-      container.scrollTo({ top: pageTop(targetJumpPage, zoom) - 8, behavior: 'smooth' });
+      const targetTop = targetJumpPage === 1 ? 0 : Math.max(0, pageTop(targetJumpPage, zoom) - PAD_TOP);
+      container.scrollTo({ top: targetTop, left: container.scrollLeft, behavior: 'smooth' });
     }
     propsRef.current.onJumpComplete();
   }, [targetJumpPage, pageSizes, pageTop, zoom]);
@@ -724,6 +766,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageNum: number) => {
+    if (spacePressedRef.current || activeTool === 'pan' || e.button === 1) return;
     if (e.button !== 0) return;
     const pt = getPoint(e, pageNum);
 
@@ -755,7 +798,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
     e.currentTarget.setPointerCapture(e.pointerId);
 
     // Grabbing a handle of the current selection resizes it
-    if (activeTool === 'select' || activeTool === 'pan' || activeTool === 'cite') {
+    if (activeTool === 'select' || activeTool === 'cite') {
       const h = handleAt(pageNum, pt);
       if (h) {
         gestureRef.current = { kind: 'resize', page: pageNum, handle: h.handle, orig: h.ann };
@@ -765,8 +808,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
     }
 
     switch (activeTool) {
-      case 'select':
-      case 'pan': {
+      case 'select': {
         const hit = topHit(pageNum, pt);
         props.onSelect(hit ? hit.id : null);
         if (hit) {
@@ -1007,11 +1049,22 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
     clearHoldTimer();
   }, [activeTool]);
 
-  // Keyboard: Delete removes selection, Escape cancels
+  // Keyboard: Delete removes selection, Escape cancels, Space holds temporary pan
   useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+    };
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable) return;
+      if (isTyping(e.target)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat && !spacePressedRef.current) {
+          spacePressedRef.current = true;
+          setSpacePressed(true);
+        }
+        return;
+      }
       const { selectedId: sel, onDeleteAnnotations, onSelect } = propsRef.current;
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
         e.preventDefault();
@@ -1031,27 +1084,80 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
         else if (sel) onSelect(null);
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        spacePressedRef.current = false;
+        setSpacePressed(false);
+        panRef.current = null;
+        setIsPanning(false);
+      }
+    };
+    const onBlur = () => {
+      spacePressedRef.current = false;
+      setSpacePressed(false);
+      panRef.current = null;
+      setIsPanning(false);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
   }, [redrawPage]);
+
+  const handleContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const wantsPan = e.button === 1 || (e.button === 0 && (activeTool === 'pan' || spacePressedRef.current));
+    if (!wantsPan) return;
+    const c = containerRef.current;
+    if (!c) return;
+    e.preventDefault();
+    c.setPointerCapture(e.pointerId);
+    panRef.current = { startX: e.clientX, startY: e.clientY, scrollLeft: c.scrollLeft, scrollTop: c.scrollTop };
+    setIsPanning(true);
+  };
+
+  const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pan = panRef.current;
+    const c = containerRef.current;
+    if (!pan || !c) return;
+    c.scrollLeft = Math.max(0, pan.scrollLeft - (e.clientX - pan.startX));
+    c.scrollTop = Math.max(0, pan.scrollTop - (e.clientY - pan.startY));
+  };
+
+  const handleContainerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!panRef.current) return;
+    panRef.current = null;
+    setIsPanning(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
 
   // ------------------------------------------------------------------ render
   const cursor =
-    activeTool === 'select'
-      ? 'default'
-      : activeTool === 'text'
-        ? 'text'
-        : activeTool === 'pan'
-          ? 'grab'
-          : activeTool === 'cite'
-            ? 'cell'
-            : 'crosshair';
+    isPanning
+      ? 'grabbing'
+      : spacePressed || activeTool === 'pan'
+        ? 'grab'
+        : activeTool === 'select'
+          ? 'default'
+          : activeTool === 'text'
+            ? 'text'
+            : activeTool === 'cite'
+              ? 'cell'
+              : 'crosshair';
 
   return (
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 h-full overflow-auto bg-viewer relative"
+      onPointerDown={handleContainerPointerDown}
+      onPointerMove={handleContainerPointerMove}
+      onPointerUp={handleContainerPointerUp}
+      onPointerCancel={handleContainerPointerUp}
+      className="flex-1 min-w-0 h-full overflow-auto [overflow-anchor:none] bg-viewer relative"
+      style={{ cursor: isPanning ? 'grabbing' : spacePressed || activeTool === 'pan' ? 'grab' : undefined }}
     >
       {loadError ? (
         <div className="h-full flex flex-col items-center justify-center text-ink-2 p-8 text-center">
@@ -1075,7 +1181,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = (props) => {
               <div
                 key={pageNum}
                 data-page={pageNum}
-                className="relative bg-white shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_-12px_rgba(0,0,0,0.18)]"
+                className="relative bg-white shrink-0 ring-1 ring-black/[0.07] shadow-[0_2px_6px_rgba(0,0,0,0.06),0_12px_32px_-12px_rgba(0,0,0,0.2)]"
                 style={{ isolation: 'isolate', width: w, height: h, marginBottom: i < pageSizes.length - 1 ? PAGE_GAP : 0, cursor }}
               >
                 {isVisible && (
@@ -1156,7 +1262,7 @@ const TextEditorBox: React.FC<TextEditorBoxProps> = ({ editor, zoom, onChange, o
     const el = ref.current;
     if (!el) return;
     const id = window.setTimeout(() => {
-      el.focus();
+      el.focus({ preventScroll: true });
       el.setSelectionRange(el.value.length, el.value.length);
     }, 0);
     return () => window.clearTimeout(id);
