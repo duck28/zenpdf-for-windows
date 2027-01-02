@@ -1,107 +1,76 @@
-<p align="center"><img src="public/logo.png" width="112" alt="ZenPDF"></p>
+<p align="center">
+  <img src="src-tauri/app-icon.png" width="96" alt="ZenPDF for Windows">
+</p>
 
-# ZenPDF for Windows
+<h1 align="center">ZenPDF for Windows</h1>
 
-A calm, distraction-free PDF reader and annotator for Windows. Open a folder, then read, mark up and cite your documents. The annotations are saved into the PDF itself, so other PDF viewers show them too.
+<p align="center">
+  A calm, distraction-free PDF reader, annotator, and citation tool for Windows — built with Tauri, Rust, and React.
+</p>
 
-There's also [ZenPDF for Mac](https://github.com/duck28/zenpdf-for-mac).
+<p align="center">
+  <a href="https://github.com/duck28/zenpdf-for-windows/releases/latest"><img src="https://img.shields.io/github/v/release/duck28/zenpdf-for-windows?style=flat-square" alt="Latest Release"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
+  <a href="https://zenpdf.rollando.dev"><img src="https://img.shields.io/badge/website-zenpdf.rollando.dev-0f766e?style=flat-square" alt="Website"></a>
+  <a href="https://github.com/duck28/zenpdf-for-windows/wiki"><img src="https://img.shields.io/badge/docs-Wiki-6366f1?style=flat-square" alt="Wiki Docs"></a>
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/sponsors/duck28"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+  <a href="https://buymeacoffee.com/rollando"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee"></a>
+</p>
 
-- **Calm reading:** zoom from 25 to 500 percent, fit the page or its width, and jump between page thumbnails. Hide the sidebar (`Ctrl+B`) and only the page is left.
-- **Highlighter:** highlights blend into the page like ink, so the text underneath stays sharp. Hold still at the end of a stroke and it straightens out.
-- **Pens:** ballpoint, fountain, marker, pencil or dashed, in any color and thickness.
-- **Text, shapes and a ruler:** notes anywhere on the page, rectangles, ellipses, lines and arrows, and measurements in centimeters, millimeters or inches.
-- **Citations with footnotes:** mark a passage and ZenPDF numbers it, captures its text and adds your note as a footnote. Copy the reference in APA, MLA, Chicago or BibTeX.
-- **Annotations stay editable:** marks are saved as real PDF annotations. Open the file in ZenPDF again and you can move, change or erase every one. Undo and redo included.
-- **Share a clean copy:** export a flattened PDF with the annotations merged into the pages, or save the current page as a PNG.
-- **Your folder, at hand:** browse a folder's documents in the sidebar, with subfolders, file sizes and a filter. ZenPDF reopens the file and folder you last worked on.
-- **Text and Markdown:** open `.txt` and `.md` files next to your PDFs and edit them in place, with an edit, split and preview view for Markdown.
+<p align="center"><img src="assets/demo.gif" alt="ZenPDF for Windows demo" width="840" /></p>
 
-ZenPDF works offline, has no account and doesn't upload your files anywhere.
+## What is ZenPDF for Windows?
 
-## Download and install
+ZenPDF for Windows is a focused, offline PDF reader and markup workspace built for deep reading, studying, and research. Open a folder of documents, read without distracting toolbars, mark up pages with ink-style tools, and capture formatted citations with automatic footnotes.
 
-Requires Windows 10 or 11 (64-bit) with the WebView2 runtime, which Windows 11 already has (the installer adds it on Windows 10 if needed).
+All annotations are saved directly inside the PDF file so other PDF viewers show them too, while staying completely editable when reopened in ZenPDF. Working across platforms? **[ZenPDF for Mac](https://github.com/duck28/zenpdf-for-mac)** shares the exact same annotation format so documents marked up on Windows open and edit seamlessly on macOS.
 
-Download one of these from the [latest release](https://github.com/duck28/zenpdf-for-windows/releases/latest):
+## Key Features
 
-- `ZenPDF_<version>_x64-setup.exe`: installer for your user account, no administrator rights needed (recommended).
-- `ZenPDF_<version>_x64_en-US.msi`: Windows Installer package, for installing with administrator rights or deploying to several PCs.
+- **Calm Reading:** Zoom from 25% to 500% (`Ctrl++`/`Ctrl+-`/`Ctrl+0`), fit page or width, navigate with page thumbnails, and hide the sidebar (`Ctrl+B`) to leave only the page.
+- **Ink-Style Highlighter:** Highlights blend into the page so text underneath stays sharp. Hold still at the end of a stroke to straighten it out.
+- **Expressive Pens:** Ballpoint, fountain, marker, pencil, and dashed styles in any color and thickness.
+- **Text, Shapes & Ruler:** Place notes anywhere on the page, draw rectangles, ellipses, lines, and arrows, and measure distances in `cm`, `mm`, or `in`.
+- **Citations & Footnotes:** Mark a passage to automatically number it, capture its text, add your note as a footnote, and copy formatted citations in **APA**, **MLA**, **Chicago**, or **BibTeX**.
+- **Editable Native Annotations:** Move, adjust, or erase any saved mark later with full undo/redo (`Ctrl+Z` / `Ctrl+Y`).
+- **Clean Sharing & Export:** Export a flattened PDF with annotations merged into the pages, or save the current page as a PNG.
+- **Folder Workspace & Markdown Editing:** Browse subfolders with file sizes and filtering, automatically reopen your last file and folder, and edit `.txt` and `.md` files in place with edit, split, and preview views.
+- **Private & Offline:** No account, no cloud uploads, and no telemetry.
 
-### The installers are not code-signed
+## Download & Install
 
-The installers aren't signed with a code-signing certificate, so Windows doesn't know who published them:
+Requires **Windows 10 or 11 (64-bit)** with the WebView2 runtime (already included on Windows 11; installed automatically on Windows 10 if needed).
 
-- Your browser may say the file *isn't commonly downloaded*. In Edge, choose **⋯ › Keep**, then **Show more › Keep anyway**.
-- When you run it, Microsoft Defender SmartScreen shows **Windows protected your PC**. Click **More info**, then **Run anyway**.
+Download an installer from the [latest release](https://github.com/duck28/zenpdf-for-windows/releases/latest):
 
-### Verify a download
+- `ZenPDF_<version>_x64-setup.exe` — Per-user installer; no administrator rights required (**recommended**).
+- `ZenPDF_<version>_x64_en-US.msi` — Windows Installer package for administrator or multi-PC installs.
 
-Every release file is attested by the GitHub Actions run that built it ([build provenance](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)). With the [GitHub CLI](https://cli.github.com):
+> **Unsigned installer notice:** Installers are not code-signed. Your browser may warn that the file isn't commonly downloaded (in Edge: **⋯ › Keep › Show more › Keep anyway**), and Windows Defender SmartScreen may show **Windows protected your PC** — click **More info › Run anyway**.
+>
+> Every release file includes GitHub build provenance attestation — verify it with:
+> `gh attestation verify ZenPDF_<version>_x64-setup.exe --repo duck28/zenpdf-for-windows`
 
-```powershell
-gh attestation verify ZenPDF_1.0.0_x64-setup.exe --repo duck28/zenpdf-for-windows
-```
+## Documentation
 
-## Keyboard shortcuts
+Full technical documentation lives in the **[GitHub Wiki](https://github.com/duck28/zenpdf-for-windows/wiki)**:
 
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+O` | Open a file |
-| `Ctrl+S` / `Ctrl+Shift+S` | Save / Save as |
-| `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) | Undo / Redo |
-| `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / 100% |
-| `Ctrl+B` | Show or hide the sidebar |
-| `V` or `1` | Select |
-| `H` or `2` | Highlighter |
-| `P` or `3` | Pen |
-| `T` or `4` | Text |
-| `R` or `5`, `O`, `L`, `A` | Rectangle, ellipse, line, arrow |
-| `M` | Ruler |
-| `C` | Cite |
-| `E` or `6` | Eraser |
+- [Wiki Home](https://github.com/duck28/zenpdf-for-windows/wiki) — Overview and links
+- [Architecture](https://github.com/duck28/zenpdf-for-windows/wiki/Architecture) — Tauri 2 + React 19 layout, PDF.js/pdf-lib pipeline, and cross-platform compatibility
+- [Building from Source](https://github.com/duck28/zenpdf-for-windows/wiki/Building-from-Source) — Prerequisites, offline PDF.js asset bundling, and installer builds
+- [Development and Testing](https://github.com/duck28/zenpdf-for-windows/wiki/Development-and-Testing) — Dev workflow, Rust tests, CI, and releasing
 
-## Build from source
+## Support
 
-Built with [Tauri 2](https://tauri.app): a Rust backend (`src-tauri/`) and a React 19 + TypeScript + Vite interface (`src/`), with [PDF.js](https://mozilla.github.io/pdf.js/) for rendering and [pdf-lib](https://pdf-lib.js.org) for writing.
+If ZenPDF makes reading and annotating calmer and faster, consider supporting its development:
 
-Requires Node.js 22+, Rust (`winget install Rustlang.Rustup`) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) (Microsoft C++ Build Tools, WebView2).
-
-```powershell
-npm install
-npx tauri build
-```
-
-The installers are written to `src-tauri/target/release/bundle/` (`nsis/*-setup.exe` and `msi/*.msi`).
-
-- `npx tauri dev` runs the app with live reload.
-- `npm run dev` and `npm run build` first copy PDF.js's character maps and standard fonts into `public/pdfjs/` (`scripts/copy-pdfjs-assets.mjs`), so every PDF renders without an internet connection.
-- `samples/Sample_Document.pdf` is a small PDF to try things on.
-- The [build workflow](.github/workflows/build.yml) builds every push to `main` and every pull request.
-
-## Releasing
-
-1. Set the same new version (for example `1.0.1`) in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and build once so `Cargo.lock` and `package-lock.json` follow.
-2. Commit, then push a tag that matches the version with a `v` in front:
-   ```powershell
-   git tag v1.0.1; git push origin v1.0.1
-   ```
-3. The [release workflow](.github/workflows/release.yml) checks that the tag matches all three versions, builds both installers on a Windows runner, attests them, and creates a **draft** release. Review it on GitHub and publish it.
-
-## Code
-
-| Part | File |
-| --- | --- |
-| File dialogs, reading and writing files, folder listing | `src-tauri/src/lib.rs` |
-| App state, shortcuts and saving | `src/App.tsx` |
-| Page rendering and drawing | `src/components/PDFViewer.tsx` |
-| Sidebar, tool dock, citations, text editor | `src/components/` |
-| Annotations stored in the PDF | `src/utils/pdfAnnotations.ts` |
-| Flattened export and PNG export | `src/utils/pdfExport.ts` |
-| Citation formatting (APA, MLA, Chicago, BibTeX) | `src/utils/citations.ts` |
-| Design tokens (paper and ink, one vermilion accent) | `src/App.css` |
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/duck28)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/rollando)
 
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).
